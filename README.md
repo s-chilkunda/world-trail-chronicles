@@ -21,8 +21,8 @@ just `index.html`, `style.css`, `script.js` and `visits.json`.
   the slider or clicking a chart bar also pauses there. Reset returns to
   your first trip.
 - **Heatmap shading** – Countries visited in earlier years are shaded by how
-  many times you'd been by the selected year (1, 2, or 3+ visits, per the
-  legend on the map), so repeat destinations stand out. Hovering a country
+  many times you'd been by the selected year (1, 2, or 3+ visits), so
+  repeat destinations stand out. Hovering a country
   shows its visit count.
 - **Visits-per-year chart** – A bar chart under the map shows how many visits
   each year had, including the empty years. Click any bar to jump the
@@ -78,8 +78,7 @@ replace the measurement ID with your own or remove it.
   (default 1500 ms per year).
 - **Colours** – Map palettes for both themes, including the heatmap tiers
   (`heatFills`), live in `MAP_THEMES` in `script.js`; the rotating highlight
-  colours used during playback are in `PLAYBACK_PALETTE`. Matching legend
-  colours are the `--heat-*` variables in `style.css`.
+  colours used during playback are in `PLAYBACK_PALETTE`.
 - **Map data** – Swap the `worldIndiaLow` geodata script in `index.html`
   (and the matching reference in `script.js`) for another amCharts geodata
   variant if you prefer different borders.

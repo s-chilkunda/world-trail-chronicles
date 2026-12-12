@@ -612,52 +612,6 @@ h1 {
   transform: translateY(-1px);
 }
 
-/* Heatmap legend overlaid on the map */
-.heatmap-legend {
-  position: absolute;
-  bottom: 14px;
-  right: 14px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 12px;
-  background-color: var(--bg-surface-glass);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--border-subtle);
-  border-radius: 999px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.legend-title {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 11px;
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-primary);
-}
-
-.legend-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  border: 1px solid var(--border-flag);
-  display: inline-block;
-}
-
-.legend-swatch.heat-1 { background-color: var(--heat-1); }
-.legend-swatch.heat-2 { background-color: var(--heat-2); }
-.legend-swatch.heat-3 { background-color: var(--heat-3); }
-.legend-swatch.heat-current { background-color: var(--heat-current); }
 
 /* Visits per year chart card */
 .year-chart-card {
@@ -808,18 +762,6 @@ h1 {
   .map-label {
     top: 56px;
     max-width: 90%;
-  }
-
-  .heatmap-legend {
-    bottom: 10px;
-    right: 10px;
-    gap: 7px;
-    padding: 6px 10px;
-    font-size: 11px;
-  }
-
-  .legend-title {
-    display: none;
   }
 
   .year-chart-card {
