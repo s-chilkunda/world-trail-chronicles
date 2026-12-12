@@ -63,7 +63,6 @@
     const resetButton = document.getElementById('reset-button');
     const shareButton = document.getElementById('share-button');
     const yearChartEl = document.getElementById('year-chart');
-    const yearChartSummaryEl = document.getElementById('year-chart-summary');
 
     // Theme toggle elements
     const themeToggleBtn = document.getElementById('theme-toggle');
@@ -122,7 +121,8 @@
     }
 
     // Playback speed in milliseconds. Increase to slow down or decrease to speed up.
-    const PLAY_DELAY_MS = 2500;
+    const PLAY_DELAY_FLAT_MS = 1500;  // flat map: snappier
+    const PLAY_DELAY_GLOBE_MS = 2500; // 3D globe: time to rotate and settle
 
     // Track currently rendered flags so existing flags don't flicker during playback
     let renderedFlags = [];
@@ -547,12 +547,7 @@
       const firstYear = visitYears[0];
       const lastYear = visitYears[visitYears.length - 1];
       const maxCount = Math.max(...countsByYear.values());
-      const uniqueCountries = new Set(visits.map(r => r.country)).size;
 
-      if (yearChartSummaryEl) {
-        yearChartSummaryEl.textContent =
-          `${visits.length} visits · ${uniqueCountries} countries · ${firstYear}–${lastYear}`;
-      }
 
       yearChartEl.innerHTML = '';
       for (let year = firstYear; year <= lastYear; year++) {
@@ -857,7 +852,7 @@
         const nextYear = visitYears.find(y => y > year);
         yearSlider.value = nextYear === undefined ? visitYears[0] : nextYear;
         updateMap(parseInt(yearSlider.value, 10));
-      }, PLAY_DELAY_MS);
+      }, isGlobe ? PLAY_DELAY_GLOBE_MS : PLAY_DELAY_FLAT_MS);
     }
 
     // Pause in place so Play resumes from the current year
