@@ -122,7 +122,7 @@
     }
 
     // Playback speed in milliseconds. Increase to slow down or decrease to speed up.
-    const PLAY_DELAY_MS = 1500;
+    const PLAY_DELAY_MS = 2500;
 
     // Track currently rendered flags so existing flags don't flicker during playback
     let renderedFlags = [];

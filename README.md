@@ -75,7 +75,7 @@ replace the measurement ID with your own or remove it.
 ## Customising
 
 - **Playback speed** – Adjust `PLAY_DELAY_MS` in `script.js`
-  (default 1500 ms per year).
+  (default 2500 ms per year).
 - **Colours** – Map palettes for both themes, including the heatmap tiers
   (`heatFills`), live in `MAP_THEMES` in `script.js`; the rotating highlight
   colours used during playback are in `PLAYBACK_PALETTE`.
