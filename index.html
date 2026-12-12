@@ -39,6 +39,7 @@
       <div class="playback-controls">
         <button id="play-button" title="Play timeline" aria-label="Play timeline">▶ Play</button>
         <button id="reset-button" title="Reset timeline" aria-label="Reset timeline">⟲</button>
+        <button type="button" id="share-button" title="Copy a link to this view" aria-label="Copy a link to this view">🔗 Share</button>
       </div>
     </section>
 
@@ -62,6 +63,15 @@
           <button type="button" id="globe-mode-btn" class="mode-btn active" aria-pressed="true">3D Globe</button>
         </div>
 
+        <!-- Heatmap legend: past countries are shaded by how many times they were visited -->
+        <div class="heatmap-legend" aria-label="Map shading legend">
+          <span class="legend-title">Visits</span>
+          <span class="legend-item"><span class="legend-swatch heat-1"></span>1</span>
+          <span class="legend-item"><span class="legend-swatch heat-2"></span>2</span>
+          <span class="legend-item"><span class="legend-swatch heat-3"></span>3+</span>
+          <span class="legend-item"><span class="legend-swatch heat-current"></span>This year</span>
+        </div>
+
         <!-- Visit history popover shown when clicking a flag or visited country -->
         <div id="visit-popover" class="visit-popover" role="dialog" aria-label="Country visit history" hidden>
           <div class="popover-header">
@@ -77,6 +87,15 @@
           <div id="popover-years" class="popover-years"></div>
         </div>
       </div>
+    </section>
+
+    <!-- Visits per year chart; click a bar to jump the timeline to that year -->
+    <section class="year-chart-card" aria-label="Visits per year">
+      <div class="year-chart-header">
+        <h2>Visits per year</h2>
+        <p id="year-chart-summary"></p>
+      </div>
+      <div id="year-chart" class="year-chart"></div>
     </section>
   </main>
 

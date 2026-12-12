@@ -1,46 +1,85 @@
-# WorldTrail Chronicles
+# Time Trails
 
-WorldTrail Chronicles is a self‑contained web app for logging and visualising the countries you’ve visited.  
-It combines an interactive world map with a year slider so you can watch your travels unfold over time.  
-Highlighted countries, a play button, random colours and an optional edit mode make it both informative and fun to use.
+Time Trails is a self-contained web app for visualising the countries you've
+visited over time. It combines an interactive world map with a year timeline
+so you can watch your travels unfold year by year — no build step, no backend,
+just `index.html`, `style.css`, `script.js` and `visits.json`.
 
 ## Features
 
-- **Interactive map and timeline** – Select any year to see which countries you visited.  The current year’s countries are shown in a random highlight colour while past visits fade to a darker grey for contrast.  A play button animates the slider through time so you can watch your travels grow.
-- **Editable visit log** – A password‑protected *Edit* mode lets you add, modify or remove visits.  An “Add Visit” form includes a year drop‑down (1975 – 2035) and a country selector populated from amCharts’ world geodata.  You can also reset the year slider to its starting value or slow down the animation by adjusting a constant in the script.
-- **Dynamic slider range** – The slider automatically adjusts its start and end years based on your data.  It extends two years before the earliest visit and two years after the latest visit so there’s always context at both ends of the timeline.  If there are no visits, it defaults to 1975–2035.
-- **Persistent storage** – All visits are saved to `localStorage` so they persist between sessions.  You can also supply a `visits.json` file with initial data so that anyone who opens the site sees the same timeline you do.  When the page loads it will import the JSON, convert year strings to numbers, merge it into local storage and then update the slider range accordingly.
+- **Interactive map and timeline** – Drag the year slider to see which
+  countries you had visited by then. Countries visited in the selected year
+  are highlighted, a label names them, and a counter plus a row of flags
+  tracks every unique country so far. Click a flag or a visited country to
+  see its visit history and jump to any of those years.
+- **3D globe or flat map** – Toggle between an orthographic globe (which
+  rotates to each year's country during playback) and a flat Mercator map.
+  The map uses amCharts 5 with its India-specific world geodata.
+- **Playback that skips empty years** – Press Play and the timeline steps
+  only through years that actually have visits, so gaps don't slow the story
+  down. Pause keeps your place and the button becomes **Resume**; scrubbing
+  the slider or clicking a chart bar also pauses there. Reset returns to
+  your first trip.
+- **Heatmap shading** – Countries visited in earlier years are shaded by how
+  many times you'd been by the selected year (1, 2, or 3+ visits, per the
+  legend on the map), so repeat destinations stand out. Hovering a country
+  shows its visit count.
+- **Visits-per-year chart** – A bar chart under the map shows how many visits
+  each year had, including the empty years. Click any bar to jump the
+  timeline to that year; the selected year is highlighted and future years
+  are dimmed.
+- **Shareable links** – The URL always reflects the current view
+  (`?year=2023&country=FR&mode=flat`). Hit **Share** to copy a link that
+  opens exactly that year, country and map mode — a shared view opens as-is
+  instead of auto-playing.
+- **Light and dark themes** – Follows your OS preference on first visit and
+  remembers your choice afterwards.
+- **Dynamic timeline range** – The slider range is derived from your data,
+  extending one year either side of your earliest and latest visits.
+
+## Your data: `visits.json`
+
+All visits live in `visits.json` as a list of year + ISO 3166-1 alpha-2
+country code pairs:
+
+```json
+[
+  { "year": "2007", "country": "IN" },
+  { "year": "2009", "country": "US" }
+]
+```
+
+Add one entry per visit (repeat a country for repeat trips — that's what
+drives the heatmap), commit, and redeploy. An object wrapping the list as
+`{ "visits": [ … ] }` also works. Years may be strings or numbers.
 
 ## Getting started
 
-1. **Clone or download the repository.**  Unzip the project if necessary and make sure the files `index.html`, `style.css`, `script.js` and (optionally) `visits.json` stay in the same directory.
-2. **Run it locally.**  Modern browsers prevent `fetch()` from loading local files when the page is opened via `file://` URLs.  To avoid CORS issues, serve the files over HTTP.  The simplest way is:
+1. **Clone or download the repository**, keeping `index.html`, `style.css`,
+   `script.js` and `visits.json` in the same directory.
+2. **Serve it over HTTP.** Browsers block `fetch()` of local files from
+   `file://` pages, so run a tiny static server:
 
    ```sh
    cd world-trail-chronicles
    python3 -m http.server 8000
    ```
 
-   Then visit `http://localhost:8000` in your browser.  The app loads the map, reads any stored visits from `localStorage` or `visits.json`, and calculates the slider range.
-3. **Enter edit mode.**  Click the **Edit** button and enter your secret key (set in `script.js` as `EDIT_KEY`) to unlock the form and visit list.  Add new visits, change existing ones or delete entries as needed.  Changes are stored in your browser’s local storage.  Use the reset button to jump the slider back to the beginning or the play button to animate through the years.
+   Then visit `http://localhost:8000`. Any static host (e.g. GitHub Pages)
+   works the same way for deployment.
 
-## Sharing your timeline
-
-Because data saved in `localStorage` is scoped to a single browser and not shared across incognito sessions or other devices, you’ll need to embed your visits into the code or a JSON file if you want others to see them.  To share your timeline:
-
-1. Export your visits from the console with:
-
-   ```js
-   JSON.stringify(JSON.parse(localStorage.getItem('visits')), null, 2)
-   ```
-
-   Copy the resulting JSON array.
-2. Save it into `visits.json` in your repository.  The JSON file can be either a top‑level array or an object with a `visits` property; `script.js` will handle either.  If you choose the object form, wrap your array like `{ "visits": [ … ] }`.
-3. Commit the updated `visits.json` file and redeploy your site.  When new visitors load the page, it will import the visits from `visits.json`, save them to `localStorage` and display them immediately.
+The page loads amCharts 5 and flag images from CDNs, so it needs an internet
+connection at runtime. `index.html` also contains a Google Analytics tag —
+replace the measurement ID with your own or remove it.
 
 ## Customising
 
-- **Edit key** – Change the `EDIT_KEY` constant near the top of `script.js` to control who can enter edit mode.  This is a simple client‑side check; it only obscures the editing controls.  Real authentication would require a server.
-- **Playback speed** – Adjust the `PLAY_DELAY_MS` constant in `script.js` to change how fast the slider moves during playback.  The default is 1500 ms (1.5 seconds) per step.
-- **Timeline range** – The year drop‑down covers 1980–2030 by default.  To change this range, modify the `populateYearSelect()` function in `script.js`.  The slider’s dynamic range logic will still extend two years beyond the earliest and latest visits.
-- **Colour scheme** – Colours for highlighted countries and visited past years are defined in `script.js`.  The current year uses a random colour while past years use a dark grey; adjust these values in the `updateMap()` function to suit your taste.
+- **Playback speed** – Adjust `PLAY_DELAY_MS` in `script.js`
+  (default 1500 ms per year).
+- **Colours** – Map palettes for both themes, including the heatmap tiers
+  (`heatFills`), live in `MAP_THEMES` in `script.js`; the rotating highlight
+  colours used during playback are in `PLAYBACK_PALETTE`. Matching legend
+  colours are the `--heat-*` variables in `style.css`.
+- **Map data** – Swap the `worldIndiaLow` geodata script in `index.html`
+  (and the matching reference in `script.js`) for another amCharts geodata
+  variant if you prefer different borders.

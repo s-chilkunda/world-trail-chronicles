@@ -27,6 +27,8 @@
     light: {
       defaultFill: 0xe2e8f0,
       visitedPastFill: 0x475569,
+      // Heatmap shading for past visits, by visit count: 1, 2, 3+
+      heatFills: [0x93c5fd, 0x3b82f6, 0x1e40af],
       visitedCurrentFill: 0xf97316,
       hoverFill: 0x94a3b8,
       defaultStroke: 0xffffff,
@@ -38,6 +40,7 @@
     dark: {
       defaultFill: 0x1e293b,
       visitedPastFill: 0x64748b,
+      heatFills: [0x1d4ed8, 0x38bdf8, 0xbae6fd],
       visitedCurrentFill: 0xf97316,
       hoverFill: 0x334155,
       defaultStroke: 0x0f172a,
@@ -58,6 +61,9 @@
     const mapLabel = document.getElementById('map-label');
     const playButton = document.getElementById('play-button');
     const resetButton = document.getElementById('reset-button');
+    const shareButton = document.getElementById('share-button');
+    const yearChartEl = document.getElementById('year-chart');
+    const yearChartSummaryEl = document.getElementById('year-chart-summary');
 
     // Theme toggle elements
     const themeToggleBtn = document.getElementById('theme-toggle');
@@ -76,14 +82,31 @@
     const popoverYears = document.getElementById('popover-years');
     const popoverClose = document.getElementById('popover-close');
 
+    // Shareable-link state from the URL, e.g. ?year=2023&country=FR&mode=flat
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialYearParam = parseInt(urlParams.get('year'), 10);
+    const initialCountryParam = (urlParams.get('country') || '').toUpperCase();
+    const initialModeParam = urlParams.get('mode');
+    const hasSharedState = Number.isFinite(initialYearParam) ||
+      /^[A-Z]{2}$/.test(initialCountryParam) ||
+      initialModeParam === 'flat' || initialModeParam === 'globe';
+
     // Playback, readiness & interaction state (3D Globe enabled by default)
     let playInterval = null;
     let isPlaying = false;
-    let isGlobe = true;
+    let isPaused = false;
+    let isGlobe = initialModeParam !== 'flat';
     let selectedCountryCode = null;
     let dataLoaded = false;
     let mapReady = false;
     let hasAutoPlayed = false;
+    let initialStateApplied = false;
+
+    // Reflect a shared ?mode=flat link in the projection toggle right away
+    flatModeBtn.classList.toggle('active', !isGlobe);
+    globeModeBtn.classList.toggle('active', isGlobe);
+    flatModeBtn.setAttribute('aria-pressed', String(!isGlobe));
+    globeModeBtn.setAttribute('aria-pressed', String(isGlobe));
 
     // Determine initial theme from localStorage or OS preference
     let currentTheme = 'light';
@@ -107,6 +130,7 @@
     // Colors for different map states
     let defaultColor;
     let visitedPastColor;
+    let heatColors = [];
     let visitedCurrentColor;
     let defaultStrokeColor;
     let selectedStrokeColor;
@@ -151,6 +175,7 @@
 
       defaultColor = am5.color(palette.defaultFill);
       visitedPastColor = am5.color(palette.visitedPastFill);
+      heatColors = palette.heatFills.map(hex => am5.color(hex));
       visitedCurrentColor = am5.color(palette.visitedCurrentFill);
       defaultStrokeColor = am5.color(palette.defaultStroke);
       selectedStrokeColor = am5.color(palette.selectedStroke);
@@ -187,13 +212,65 @@
     // Apply initial theme to UI right away
     applyTheme(currentTheme);
 
+    // Sorted unique years that actually have visits (playback skips the rest)
+    function getVisitYears() {
+      return Array.from(new Set(visits.map(r => r.year))).sort((a, b) => a - b);
+    }
+
+    // Keep the URL in sync with the current view so it can be copied and shared
+    function syncUrl() {
+      if (!initialStateApplied) return;
+      const params = new URLSearchParams();
+      params.set('year', yearSlider.value);
+      if (selectedCountryCode) {
+        params.set('country', selectedCountryCode);
+      }
+      params.set('mode', isGlobe ? 'globe' : 'flat');
+      const newUrl = `${window.location.pathname}?${params.toString()}`;
+      window.history.replaceState(null, '', newUrl);
+    }
+
+    // Apply a shared link's year / country / mode once data and map are ready.
+    // A shared view is shown as-is instead of auto-playing over it.
+    function applyInitialState() {
+      if (!dataLoaded || !mapReady || initialStateApplied) return;
+      initialStateApplied = true;
+
+      if (initialModeParam === 'flat' || initialModeParam === 'globe') {
+        setMapMode(initialModeParam === 'globe');
+      }
+
+      const countryYears = /^[A-Z]{2}$/.test(initialCountryParam)
+        ? getVisitYearsForCountry(initialCountryParam)
+        : [];
+      let targetYear = Number.isFinite(initialYearParam) ? initialYearParam : null;
+      if (targetYear === null && countryYears.length > 0) {
+        targetYear = countryYears[countryYears.length - 1];
+      }
+      if (targetYear !== null) {
+        const minYear = parseInt(yearSlider.min, 10);
+        const maxYear = parseInt(yearSlider.max, 10);
+        yearSlider.value = Math.min(maxYear, Math.max(minYear, targetYear));
+      }
+      updateMap(parseInt(yearSlider.value, 10));
+
+      if (countryYears.length > 0) {
+        openVisitPopover(initialCountryParam, true);
+      }
+      syncUrl();
+
+      if (!hasSharedState) {
+        maybeAutoPlay();
+      }
+    }
+
     // Auto-play once both visits.json and the amCharts map are ready
     function maybeAutoPlay() {
       if (dataLoaded && mapReady && !hasAutoPlayed && visits.length > 0) {
         hasAutoPlayed = true;
         setTimeout(() => {
-          if (!isPlaying) {
-            startPlayback();
+          if (!isPlaying && !isPaused) {
+            startPlayback(true);
           }
         }, 400);
       }
@@ -221,9 +298,10 @@
         visits.push(...converted);
         updateSliderRange();
         yearSlider.value = parseInt(yearSlider.min, 10);
+        renderYearChart();
         updateMap(parseInt(yearSlider.value, 10));
         dataLoaded = true;
-        maybeAutoPlay();
+        applyInitialState();
       })
       .catch(err => console.error('Error loading visits.json:', err));
 
@@ -344,7 +422,7 @@
         pill.textContent = yr;
         pill.title = `Jump timeline to ${yr}`;
         pill.addEventListener('click', () => {
-          stopPlayback();
+          pausePlayback();
           yearSlider.value = yr;
           updateMap(yr);
         });
@@ -354,6 +432,7 @@
       visitPopover.hidden = false;
       syncActiveFlagButton();
       applySelectedCountryHighlight();
+      syncUrl();
       if (shouldFocusMap) {
         focusCountryOnMap(code);
       }
@@ -367,6 +446,7 @@
       }
       syncActiveFlagButton();
       applySelectedCountryHighlight();
+      syncUrl();
     }
 
     // Apply or clear the highlight stroke on the selected country polygon
@@ -457,12 +537,83 @@
       syncActiveFlagButton();
     }
 
+    // Build the visits-per-year bar chart (every year in range, gaps included)
+    function renderYearChart() {
+      if (!yearChartEl || visits.length === 0) return;
+
+      const countsByYear = new Map();
+      visits.forEach(r => countsByYear.set(r.year, (countsByYear.get(r.year) || 0) + 1));
+      const visitYears = getVisitYears();
+      const firstYear = visitYears[0];
+      const lastYear = visitYears[visitYears.length - 1];
+      const maxCount = Math.max(...countsByYear.values());
+      const uniqueCountries = new Set(visits.map(r => r.country)).size;
+
+      if (yearChartSummaryEl) {
+        yearChartSummaryEl.textContent =
+          `${visits.length} visits · ${uniqueCountries} countries · ${firstYear}–${lastYear}`;
+      }
+
+      yearChartEl.innerHTML = '';
+      for (let year = firstYear; year <= lastYear; year++) {
+        const count = countsByYear.get(year) || 0;
+        const names = visits
+          .filter(r => r.year === year)
+          .map(r => countryMap[r.country] || r.country);
+
+        const bar = document.createElement('button');
+        bar.type = 'button';
+        bar.className = 'year-bar';
+        bar.dataset.year = year;
+        bar.title = count === 0
+          ? `${year}: no visits`
+          : `${year}: ${count} visit${count === 1 ? '' : 's'} — ${names.join(', ')}`;
+        bar.setAttribute('aria-label', bar.title);
+
+        const value = document.createElement('span');
+        value.className = 'year-bar-value';
+        value.textContent = count > 0 ? count : '';
+
+        const column = document.createElement('span');
+        column.className = 'year-bar-column';
+        column.style.height = count > 0
+          ? `${Math.max(14, (count / maxCount) * 100)}%`
+          : '3px';
+
+        const label = document.createElement('span');
+        label.className = 'year-bar-label';
+        label.textContent = `’${String(year).slice(2)}`;
+
+        bar.append(value, column, label);
+        bar.addEventListener('click', () => {
+          pausePlayback();
+          yearSlider.value = year;
+          updateMap(year);
+        });
+        yearChartEl.appendChild(bar);
+      }
+
+      updateYearChart(parseInt(yearSlider.value, 10));
+    }
+
+    // Highlight the selected year in the chart; dim years still to come
+    function updateYearChart(year) {
+      if (!yearChartEl) return;
+      Array.from(yearChartEl.children).forEach(bar => {
+        const barYear = parseInt(bar.dataset.year, 10);
+        bar.classList.toggle('active', barYear === year);
+        bar.classList.toggle('future', barYear > year);
+      });
+    }
+
     // Update map colors, flags, slider fill, popover active year, and counter
     function updateMap(year) {
       yearLabel.textContent = year;
       updateSliderFill();
+      updateYearChart(year);
+      syncUrl();
 
-      const visitedPast = [];
+      const pastVisitCounts = new Map();
       const visitedCurrent = [];
       const uniqueCountries = [];
       const seen = new Set();
@@ -473,7 +624,7 @@
           uniqueCountries.push(record.country);
         }
         if (record.year < year) {
-          visitedPast.push(record.country);
+          pastVisitCounts.set(record.country, (pastVisitCounts.get(record.country) || 0) + 1);
         } else if (record.year === year) {
           visitedCurrent.push(record.country);
         }
@@ -507,16 +658,21 @@
 
       if (!polygonSeries) return;
 
-      // Reset all countries to default fill
+      // Reset all countries to default fill and tooltip
       polygonSeries.mapPolygons.each(function(polygon) {
         polygon.set('fill', defaultColor);
+        polygon.set('tooltipText', '{name}');
       });
 
-      // Colour countries visited in previous years
-      visitedPast.forEach(code => {
+      // Heatmap-shade countries visited in previous years by visit count
+      pastVisitCounts.forEach((count, code) => {
         const dataItem = polygonSeries.getDataItemById(code);
         if (dataItem) {
-          dataItem.get('mapPolygon').set('fill', visitedPastColor);
+          const polygon = dataItem.get('mapPolygon');
+          const tier = Math.min(count, 3) - 1;
+          polygon.set('fill', heatColors[tier] || visitedPastColor);
+          const name = countryMap[code] || code;
+          polygon.set('tooltipText', `${name} — ${count} visit${count === 1 ? '' : 's'} before ${year}`);
         }
       });
 
@@ -526,7 +682,13 @@
         if (dataItem) {
           const paletteColor = PLAYBACK_PALETTE[(year + idx) % PLAYBACK_PALETTE.length];
           const colour = isPlaying ? am5.color(paletteColor) : visitedCurrentColor;
-          dataItem.get('mapPolygon').set('fill', colour);
+          const polygon = dataItem.get('mapPolygon');
+          polygon.set('fill', colour);
+          const totalVisits = (pastVisitCounts.get(code) || 0) + 1;
+          const name = countryMap[code] || code;
+          polygon.set('tooltipText', totalVisits > 1
+            ? `${name} — visited in ${year} (${totalVisits} visits so far)`
+            : `${name} — visited in ${year}`);
         }
       });
 
@@ -547,6 +709,7 @@
       globeModeBtn.classList.toggle('active', isGlobe);
       flatModeBtn.setAttribute('aria-pressed', String(!isGlobe));
       globeModeBtn.setAttribute('aria-pressed', String(isGlobe));
+      syncUrl();
 
       if (!chart) return;
 
@@ -593,9 +756,9 @@
       root.setThemes([am5themes_Animated.new(root)]);
 
       chart = root.container.children.push(am5map.MapChart.new(root, {
-        panX: 'rotateX',
-        panY: 'rotateY',
-        projection: am5map.geoOrthographic()
+        panX: isGlobe ? 'rotateX' : 'translateX',
+        panY: isGlobe ? 'rotateY' : 'translateY',
+        projection: isGlobe ? am5map.geoOrthographic() : am5map.geoMercator()
       }));
 
       // Circular ocean sphere backdrop (visible by default in 3D Globe mode)
@@ -624,6 +787,7 @@
 
       defaultColor = am5.color(palette.defaultFill);
       visitedPastColor = am5.color(palette.visitedPastFill);
+      heatColors = palette.heatFills.map(hex => am5.color(hex));
       visitedCurrentColor = am5.color(palette.visitedCurrentFill);
       defaultStrokeColor = am5.color(palette.defaultStroke);
       selectedStrokeColor = am5.color(palette.selectedStroke);
@@ -655,39 +819,71 @@
         }
       });
 
-      chartDivEl.classList.add('globe-mode');
+      if (!isGlobe) {
+        backgroundSeries.hide();
+        graticuleSeries.hide();
+      }
+      chartDivEl.classList.toggle('globe-mode', isGlobe);
       populateCountryMap();
+      renderYearChart();
       updateMap(parseInt(yearSlider.value, 10));
       mapReady = true;
-      maybeAutoPlay();
+      applyInitialState();
     });
 
-    function startPlayback() {
+    // Play through years that have visits only, skipping empty years.
+    // Resuming after a pause continues from the current year; a fresh
+    // start (or pressing Play at the end) begins at the first visit year.
+    function startPlayback(fromStart = false) {
       if (isPlaying) return;
+      const visitYears = getVisitYears();
+      if (visitYears.length === 0) return;
+
       isPlaying = true;
+      isPaused = false;
       playButton.classList.add('playing');
       playButton.textContent = '⏸ Pause';
-      yearSlider.value = parseInt(yearSlider.min, 10);
+      playButton.setAttribute('aria-label', 'Pause timeline');
+
+      const currentYear = parseInt(yearSlider.value, 10);
+      const lastYear = visitYears[visitYears.length - 1];
+      if (fromStart || currentYear < visitYears[0] || currentYear >= lastYear) {
+        yearSlider.value = visitYears[0];
+      }
       updateMap(parseInt(yearSlider.value, 10));
 
       playInterval = setInterval(() => {
-        const currentYear = parseInt(yearSlider.value, 10);
-        const minYear = parseInt(yearSlider.min, 10);
-        const maxYear = parseInt(yearSlider.max, 10);
-        const nextYear = currentYear >= maxYear ? minYear : currentYear + 1;
-        yearSlider.value = nextYear;
-        updateMap(nextYear);
+        const year = parseInt(yearSlider.value, 10);
+        const nextYear = visitYears.find(y => y > year);
+        yearSlider.value = nextYear === undefined ? visitYears[0] : nextYear;
+        updateMap(parseInt(yearSlider.value, 10));
       }, PLAY_DELAY_MS);
     }
 
-    function stopPlayback() {
+    // Pause in place so Play resumes from the current year
+    function pausePlayback() {
       if (playInterval) {
         clearInterval(playInterval);
         playInterval = null;
       }
+      const visitYears = getVisitYears();
+      const atEnd = visitYears.length > 0 &&
+        parseInt(yearSlider.value, 10) >= visitYears[visitYears.length - 1];
+      if (isPlaying && !atEnd) {
+        isPaused = true;
+      }
       isPlaying = false;
       playButton.classList.remove('playing');
+      playButton.textContent = isPaused ? '▶ Resume' : '▶ Play';
+      playButton.setAttribute('aria-label', isPaused ? 'Resume timeline' : 'Play timeline');
+    }
+
+    // Full stop: next Play starts again from the first visit year
+    function stopPlayback() {
+      pausePlayback();
+      isPaused = false;
       playButton.textContent = '▶ Play';
+      playButton.setAttribute('aria-label', 'Play timeline');
     }
 
     // Theme toggle listener
@@ -709,18 +905,19 @@
       }
     });
 
-    // Update the map when the slider moves
+    // Scrubbing the slider pauses playback so Play resumes from there
     yearSlider.addEventListener('input', () => {
+      pausePlayback();
       const year = parseInt(yearSlider.value, 10);
       updateMap(year);
     });
 
-    // Play/Pause button functionality
+    // Play/Pause button functionality (pause keeps your place for Resume)
     playButton.addEventListener('click', () => {
       if (!isPlaying) {
         startPlayback();
       } else {
-        stopPlayback();
+        pausePlayback();
       }
     });
 
@@ -728,8 +925,43 @@
     resetButton.addEventListener('click', () => {
       stopPlayback();
       closeVisitPopover();
-      yearSlider.value = parseInt(yearSlider.min, 10);
+      const visitYears = getVisitYears();
+      yearSlider.value = visitYears.length > 0
+        ? visitYears[0]
+        : parseInt(yearSlider.min, 10);
       updateMap(parseInt(yearSlider.value, 10));
     });
+
+    // Copy a shareable link to the current year / country / map mode
+    if (shareButton) {
+      let shareFeedbackTimer = null;
+      shareButton.addEventListener('click', async () => {
+        syncUrl();
+        const url = window.location.href;
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        } catch (e) {
+          const textarea = document.createElement('textarea');
+          textarea.value = url;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          try {
+            copied = document.execCommand('copy');
+          } catch (err) {
+            copied = false;
+          }
+          textarea.remove();
+        }
+        shareButton.textContent = copied ? '✓ Copied' : 'Copy failed';
+        clearTimeout(shareFeedbackTimer);
+        shareFeedbackTimer = setTimeout(() => {
+          shareButton.textContent = '🔗 Share';
+        }, 2000);
+      });
+    }
   });
 })();
